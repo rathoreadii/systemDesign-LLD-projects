@@ -10,6 +10,18 @@ void Document::addElement(unique_ptr<DocumentElement> element)
     }
 }
 
+unique_ptr<DocumentElement> Document::popLastElement()
+{
+    if (elements.empty())
+    {
+        return nullptr;
+    }
+
+    auto last = move(elements.back());
+    elements.pop_back();
+    return last;
+}
+
 string Document::render() const
 {
     string result;
@@ -23,4 +35,9 @@ string Document::render() const
 size_t Document::getElementCount() const
 {
     return elements.size();
+}
+
+bool Document::isEmpty() const
+{
+    return elements.empty();
 }

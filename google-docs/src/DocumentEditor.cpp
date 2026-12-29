@@ -1,4 +1,9 @@
 #include "DocumentEditor.hpp"
+#include "commands/AddElementCommand.hpp"
+#include "commands/RemoveLastElementCommand.hpp"
+#include "decorators/BoldDecorator.hpp"
+#include "decorators/ItalicDecorator.hpp"
+#include "decorators/UnderlineDecorator.hpp"
 #include "elements/TextElement.hpp"
 #include "elements/ImageElement.hpp"
 #include "elements/NewLineElement.hpp"
@@ -10,28 +15,90 @@ using namespace std;
 DocumentEditor::DocumentEditor(unique_ptr<Document> doc, unique_ptr<Persistance> storageStrategy)
     : document(move(doc)), storage(move(storageStrategy)), isDirty(true) {}
 
+void DocumentEditor::executeCommand(unique_ptr<Command> cmd)
+{
+    cmd->execute();
+    undoStack.push(move(cmd));
+    while (!redoStack.empty())
+    {
+        redoStack.pop();
+    }
+    isDirty = true;
+}
+
 void DocumentEditor::addText(const string &text)
 {
-    document->addElement(make_unique<TextElement>(text));
-    isDirty = true;
+    executeCommand(make_unique<AddElementCommand>(*document, make_unique<TextElement>(text)));
+}
+
+void DocumentEditor::addStyledText(const string &text, bool bold, bool italic, bool underline)
+{
+    unique_ptr<DocumentElement> element = make_unique<TextElement>(text);
+
+    if (bold)
+    {
+        element = make_unique<BoldDecorator>(move(element));
+    }
+    if (italic)
+    {
+        element = make_unique<ItalicDecorator>(move(element));
+    }
+    if (underline)
+    {
+        element = make_unique<UnderlineDecorator>(move(element));
+    }
+    executeCommand(make_unique<AddElementCommand>(*document, move(element)));
 }
 
 void DocumentEditor::addImage(const string &imagePath)
 {
-    document->addElement(make_unique<ImageElement>(imagePath));
-    isDirty = true;
+    executeCommand(make_unique<AddElementCommand>(*document, make_unique<ImageElement>(imagePath)));
 }
 
 void DocumentEditor::addNewLine()
 {
-    document->addElement(make_unique<NewLineElement>());
-    isDirty = true;
+    executeCommand(make_unique<AddElementCommand>(*document, make_unique<NewLineElement>()));
 }
 
 void DocumentEditor::addTab()
 {
-    document->addElement(make_unique<TabElement>());
+    executeCommand(make_unique<AddElementCommand>(*document, make_unique<TabElement>()));
+}
+
+void DocumentEditor::removeLastElement()
+{
+    if (!document->isEmpty())
+    {
+        executeCommand(make_unique<RemoveLastElementCommand>(*document));
+    }
+}
+
+bool DocumentEditor::undo()
+{
+    if (undoStack.empty())
+    {
+        return false;
+    }
+    auto cmd = move(undoStack.top());
+    undoStack.pop();
+    cmd->undo();
+    redoStack.push(move(cmd));
     isDirty = true;
+    return true;
+}
+
+bool DocumentEditor::redo()
+{
+    if (redoStack.empty())
+    {
+        return false;
+    }
+    auto cmd = move(redoStack.top());
+    redoStack.pop();
+    cmd->execute();
+    undoStack.push(move(cmd));
+    isDirty = true;
+    return true;
 }
 
 string DocumentEditor::renderDocument() const

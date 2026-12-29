@@ -9,50 +9,40 @@ using namespace std;
 
 int main()
 {
-    // Create a new document
-    auto document = make_unique<Document>();
-
-    // Create a file storage strategy
+    auto doc = make_unique<Document>();
     auto fileStorage = make_unique<FileStorage>("saved_document.txt");
+    DocumentEditor editor(move(doc), move(fileStorage));
 
-    // Create a document editor with the document and storage strategy
-    DocumentEditor editor(move(document), move(fileStorage));
-
-    // Add elements to the document
-    editor.addText("Hello, World!");
+    // 1. Compose with Decorator Pattern (Bold, Italic, Underline)
+    editor.addStyledText("System Design - Low Level Design", true, false, true);
     editor.addNewLine();
-    editor.addImage("image.png");
     editor.addTab();
-    editor.addText("This is a tabbed text.");
+    editor.addText("Implementing ");
+    editor.addStyledText("Decorator & Command Patterns", true, true, false);
+    editor.addText(" in C++.");
+    editor.addNewLine();
+    editor.addImage("architecture_v2.png");
+    editor.addNewLine();
 
-    // Render the document
-    string renderedDocument = editor.renderDocument();
-    cout << "Rendered Document:\n"
-         << renderedDocument << endl;
+    cout << "=== Initial Document ===\n";
+    cout << editor.renderDocument();
+    cout << "========================\n\n";
 
-    // Save the document using the current storage strategy (FileStorage)
-    if (editor.saveDocument())
-    {
-        cout << "Document saved successfully using FileStorage." << endl;
-    }
-    else
-    {
-        cout << "Failed to save document using FileStorage." << endl;
-    }
+    // 2. Test Undo (removes NewLine, then Image)
+    editor.undo();
+    editor.undo();
+    cout << "=== After 2x Undo ===\n";
+    cout << editor.renderDocument();
+    cout << "\n=====================\n\n";
 
-    // Change storage strategy to DBStorage
-    auto dbStorage = make_unique<DBStorage>("my_database_connection_string");
-    editor.setStorageStrategy(move(dbStorage));
+    // 3. Test Redo (restores Image)
+    editor.redo();
+    cout << "=== After 1x Redo ===\n";
+    cout << editor.renderDocument();
+    cout << "\n=====================\n\n";
 
-    // Save the document using the new storage strategy (DBStorage)
-    if (editor.saveDocument())
-    {
-        cout << "Document saved successfully using DBStorage." << endl;
-    }
-    else
-    {
-        cout << "Failed to save document using DBStorage." << endl;
-    }
+    // 4. Save final state
+    editor.saveDocument();
 
     return 0;
 }

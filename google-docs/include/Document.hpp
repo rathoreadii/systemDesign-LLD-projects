@@ -11,6 +11,8 @@ private:
 
 public:
     void addElement(std::unique_ptr<DocumentElement> element);
+    std::unique_ptr<DocumentElement> popLastElement();
     std::string render() const;
     size_t getElementCount() const;
+    bool isEmpty() const;
 };
