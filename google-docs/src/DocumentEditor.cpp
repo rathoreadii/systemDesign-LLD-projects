@@ -8,12 +8,19 @@
 #include "elements/ImageElement.hpp"
 #include "elements/NewLineElement.hpp"
 #include "elements/TabElement.hpp"
+#include "export/PlainTextExporter.hpp"
 #include <utility>
 
 using namespace std;
 
-DocumentEditor::DocumentEditor(unique_ptr<Document> doc, unique_ptr<Persistance> storageStrategy)
-    : document(move(doc)), storage(move(storageStrategy)), isDirty(true) {}
+DocumentEditor::DocumentEditor(
+    unique_ptr<Document> doc,
+    unique_ptr<Persistance> storageStrategy,
+    unique_ptr<ExportStrategy> exportStrategy)
+    : document(move(doc)),
+      storage(move(storageStrategy)),
+      exporter(exportStrategy ? move(exportStrategy) : make_unique<PlainTextExporter>()),
+      isDirty(true) {}
 
 void DocumentEditor::executeCommand(unique_ptr<Command> cmd)
 {
@@ -123,4 +130,12 @@ bool DocumentEditor::saveDocument()
 void DocumentEditor::setStorageStrategy(unique_ptr<Persistance> newStorage)
 {
     storage = move(newStorage);
+}
+
+void DocumentEditor::setExportStrategy(unique_ptr<ExportStrategy> newExporter)
+{
+    if (newExporter)
+    {
+        exporter = move(newExporter);
+    }
 }
