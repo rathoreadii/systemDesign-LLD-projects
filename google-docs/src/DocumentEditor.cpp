@@ -118,6 +118,11 @@ string DocumentEditor::renderDocument() const
     return renderedCache;
 }
 
+string DocumentEditor::exportDocument() const
+{
+    return exporter->exportDocument(*document);
+}
+
 bool DocumentEditor::saveDocument()
 {
     if (storage)

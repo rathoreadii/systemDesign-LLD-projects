@@ -1,6 +1,9 @@
 #include "Document.hpp"
 #include "DocumentEditor.hpp"
-#include "storage/DBStorage.hpp"
+#include "export/HtmlExporter.hpp"
+#include "export/MarkdownExporter.hpp"
+#include "proxy/DocumentEditorProxy.hpp"
+// #include "storage/DBStorage.hpp"
 #include "storage/FileStorage.hpp"
 #include <iostream>
 #include <memory>
@@ -9,40 +12,47 @@ using namespace std;
 
 int main()
 {
-    auto doc = make_unique<Document>();
-    auto fileStorage = make_unique<FileStorage>("saved_document.txt");
-    DocumentEditor editor(move(doc), move(fileStorage));
+    // Core shared DocumentEditor instance
+    DocumentEditor coreEditor(
+        make_unique<Document>(),
+        make_unique<FileStorage>("exported_doc.html"),
+        make_unique<MarkdownExporter>());
 
-    // 1. Compose with Decorator Pattern (Bold, Italic, Underline)
-    editor.addStyledText("System Design - Low Level Design", true, false, true);
-    editor.addNewLine();
-    editor.addTab();
-    editor.addText("Implementing ");
-    editor.addStyledText("Decorator & Command Patterns", true, true, false);
-    editor.addText(" in C++.");
-    editor.addNewLine();
-    editor.addImage("architecture_v2.png");
-    editor.addNewLine();
+    // Create role-based proxies around the same document
+    DocumentEditorProxy ownerSession(coreEditor, "Aditya (Owner)", UserRole::OWNER);
+    DocumentEditorProxy editorSession(coreEditor, "Collaborator (Editor)", UserRole::EDITOR);
+    DocumentEditorProxy viewerSession(coreEditor, "Guest (Viewer)", UserRole::VIEWER);
 
-    cout << "=== Initial Document ===\n";
-    cout << editor.renderDocument();
-    cout << "========================\n\n";
+    // 1. Owner composes document
+    ownerSession.addStyledText("Google Docs LLD Architecture", true, false, true);
+    ownerSession.addNewLine();
+    ownerSession.addTab();
+    ownerSession.addText("Built with SOLID, Decorator, Command, Strategy, and Proxy patterns.");
+    ownerSession.addNewLine();
 
-    // 2. Test Undo (removes NewLine, then Image)
-    editor.undo();
-    editor.undo();
-    cout << "=== After 2x Undo ===\n";
-    cout << editor.renderDocument();
-    cout << "\n=====================\n\n";
+    // 2. Editor adds content
+    editorSession.addImage("class_diagram.png");
+    editorSession.addNewLine();
 
-    // 3. Test Redo (restores Image)
-    editor.redo();
-    cout << "=== After 1x Redo ===\n";
-    cout << editor.renderDocument();
-    cout << "\n=====================\n\n";
+    // 3. Viewer attempts unauthorized edit (blocked by Proxy)
+    viewerSession.addText("Unauthorized text injection");
+    viewerSession.undo();
 
-    // 4. Save final state
-    editor.saveDocument();
+    // 4. Viewer reads & exports in Markdown
+    cout << "=== Markdown Export (Viewer Session) ===\n";
+    cout << viewerSession.exportDocument();
+    cout << "========================================\n\n";
+
+    // 5. Editor tries to change export format (blocked), Owner succeeds
+    editorSession.setExportStrategy(make_unique<HtmlExporter>());
+    ownerSession.setExportStrategy(make_unique<HtmlExporter>());
+
+    cout << "=== HTML Export (Owner Session) ===\n";
+    cout << ownerSession.exportDocument();
+    cout << "====================================\n\n";
+
+    // 6. Save HTML output to disk
+    ownerSession.saveDocument();
 
     return 0;
 }
